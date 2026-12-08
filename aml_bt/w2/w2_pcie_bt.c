@@ -163,6 +163,10 @@ extern unsigned int get_resume_method(void);
 //extern unsigned char aml_wifi_detect_bt_status __attribute__((weak));
 
 static w2_pcie_bt_t pcie_bt = {0};
+static bool pcie_preserve_fw_mode;
+module_param(pcie_preserve_fw_mode, bool, 0444);
+MODULE_PARM_DESC(pcie_preserve_fw_mode,
+                 "Preserve the W2 PCIe firmware mode register during BT startup");
 //static void amlbt_shutdown_func(void);
 
 static int amlbt_pcie_probe(struct platform_device *dev);
@@ -1088,10 +1092,13 @@ static int amlbt_load_firmware(w2_pcie_bt_t *p_bt)
     reg |= (p_bt->isolation & 0x3);
     w2_aml_pci_write_for_bt(reg, AML_ADDR_AON, REG_DF_A194);
 
-    reg = w2_aml_pci_read_for_bt(AML_ADDR_AON, REG_FW_MODE);
-    reg &= 0xfffffffc;
-    reg |= (p_bt->fw_mode & 0x3);
-    w2_aml_pci_write_for_bt(reg, AML_ADDR_AON, REG_FW_MODE);
+    /* The L3AP factory PCIe driver leaves this register untouched. */
+    if (!pcie_preserve_fw_mode) {
+        reg = w2_aml_pci_read_for_bt(AML_ADDR_AON, REG_FW_MODE);
+        reg &= 0xfffffffc;
+        reg |= (p_bt->fw_mode & 0x3);
+        w2_aml_pci_write_for_bt(reg, AML_ADDR_AON, REG_FW_MODE);
+    }
 
     reg = w2_aml_pci_read_for_bt(AML_ADDR_AON, REG_PMU_POWER_CFG);
     reg &= 0xedffffff;
